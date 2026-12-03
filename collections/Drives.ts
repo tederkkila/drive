@@ -143,19 +143,24 @@ export const Drives: CollectionConfig = {
                 {type: "row", fields: [
                         { name: 'playNumber', type: 'number', required: false, admin: { hidden: true, width: '15%' }, },
                         { name: 'quarter', type: 'number', required: true, admin: { width: '15%' }, },
-                        { name: 'down', type: 'number', required: true, admin: { width: '15%' },
-                            validate: (val: number) => {
-                                // Standard required check
-                                if (val === undefined || val === null) {
+                        { name: 'down', type: 'select', required: true, admin: { width: '15%' },
+                            options: [
+                                { label: '1', value: '1' },
+                                { label: '2', value: '2' },
+                                { label: '3', value: '3' },
+                                { label: '4', value: '4' },
+                                { label: 'XP', value: 'XP' },
+                            ],
+                            validate: (val: unknown) => {
+                                if (val === undefined || val === null || val === '') {
                                     return 'This field is required'
                                 }
 
-                                // Range limit logic (e.g., 18 to 100)
-                                if (val < 1 || val > 4) {
-                                    return 'Age must be between 1 and 4'
+                                if ([1, 2, 3, 4, '1', '2', '3', '4', 'XP'].includes(val as never)) {
+                                    return true
                                 }
 
-                                return true // Return true if valid
+                                return 'Down must be 1, 2, 3, 4, or XP'
                             },
                         },
                         { name: 'yardsToGo', title: "Distance", type: 'number', required: true, admin: { width: '15%' }, },

@@ -73,7 +73,6 @@ export interface Config {
     teams: Team;
     games: Game;
     drives: Drive;
-    plays: Play;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -87,7 +86,6 @@ export interface Config {
     teams: TeamsSelect<false> | TeamsSelect<true>;
     games: GamesSelect<false> | GamesSelect<true>;
     drives: DrivesSelect<false> | DrivesSelect<true>;
-    plays: PlaysSelect<false> | PlaysSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -289,7 +287,7 @@ export interface Drive {
     | {
         playNumber?: number | null;
         quarter: number;
-        down: number;
+        down: '1' | '2' | '3' | '4' | 'XP';
         yardsToGo: number;
         hash: 'left' | 'middle' | 'right';
         youTubeStart: number;
@@ -311,18 +309,6 @@ export interface Drive {
         id?: string | null;
       }[]
     | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plays".
- */
-export interface Play {
-  id: string;
-  tenant?: (string | null) | Tenant;
-  name: string;
-  slug: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -373,10 +359,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'drives';
         value: string | Drive;
-      } | null)
-    | ({
-        relationTo: 'plays';
-        value: string | Play;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -548,17 +530,6 @@ export interface DrivesSelect<T extends boolean = true> {
         nullifyPlay?: T;
         id?: T;
       };
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "plays_select".
- */
-export interface PlaysSelect<T extends boolean = true> {
-  tenant?: T;
-  name?: T;
-  slug?: T;
   updatedAt?: T;
   createdAt?: T;
 }

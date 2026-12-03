@@ -65,11 +65,13 @@ type PlayType =
     | "penalty"
     | "timeout";
 
+type DownValue = 1 | 2 | 3 | 4 | "XP";
+
 type EditablePlay = {
     id?: string;
     playNumber?: number;
     quarter: number;
-    down: number;
+    down: DownValue;
     yardsToGo: number;
     hash: HashValue;
     youTubeStart: number;
@@ -89,6 +91,28 @@ interface GameDriveEditorProps {
     tenantSlug: string;
 }
 
+const normalizeDown = (down: unknown): DownValue => {
+    if (down === "XP") {
+        return "XP";
+    }
+
+    const numericDown = Number(down);
+
+    if ([1, 2, 3, 4].includes(numericDown)) {
+        return numericDown as DownValue;
+    }
+
+    return 1;
+};
+
+const getNextDown = (previousDown: DownValue): DownValue => {
+    if (previousDown === "XP") {
+        return "XP";
+    }
+
+    return Math.min(previousDown + 1, 4) as DownValue;
+};
+
 const createEmptyPlay = (playNumber: number): EditablePlay => ({
     playNumber,
     quarter: 1,
@@ -99,8 +123,8 @@ const createEmptyPlay = (playNumber: number): EditablePlay => ({
     youTubeEnd: 5,
     description: "",
     playType: "run",
-    startFieldPosition: 25,
-    endFieldPosition: 25,
+    startFieldPosition: -25,
+    endFieldPosition: -25,
     yardsGained: 0,
     penalty: "",
     penaltyYards: undefined,
@@ -131,17 +155,20 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
         result: "punt",
     });
 
-    const driveListQuery = useQuery(
-        trpc.games.getDriveListForGame.queryOptions({
+    const driveListQuery = useQuery({
+            ...trpc.games.getDriveListForGame.queryOptions({
             gameId: game.id,
         }),
-    );
+            refetchOnMount: "always",
+            refetchOnWindowFocus: "always",
+        });
 
     const selectedDriveQuery = useQuery({
         ...trpc.drives.getOne.queryOptions({
             driveId: selectedDriveId,
         }),
         enabled: Boolean(selectedDriveId),
+            retry: false,
     });
 
     const visibleDriveList = useMemo(() => {
@@ -156,15 +183,41 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
         trpc.drives.createNextForGame.mutationOptions({
             onSuccess: async (drive) => {
                 toast.success(`Drive ${drive.driveNumber} created.`);
-                setSelectedDriveId(drive.id);
+
+                const driveListQueryKey = trpc.games.getDriveListForGame.queryKey({
+                    gameId: game.id,
+                });
 
                 await queryClient.invalidateQueries({
-                    queryKey: trpc.games.getDriveListForGame.queryKey({
-                        gameId: game.id,
+                    queryKey: driveListQueryKey,
+                });
+
+                await queryClient.refetchQueries({
+                    queryKey: driveListQueryKey,
+                });
+
+                setSelectedDriveId(drive.id);
+                setPlays([]);
+                setCurrentPlayIndex(0);
+                previousLoadedDriveIdRef.current = "";
+
+                await queryClient.invalidateQueries({
+                    queryKey: trpc.drives.getOne.queryKey({
+                        driveId: drive.id,
                     }),
                 });
             },
             onError: (error) => {
+                if (
+                    error.data?.code === "UNAUTHORIZED" ||
+                    error.message.toLowerCase().includes("unauthorized") ||
+                    error.message.toLowerCase().includes("forbidden") ||
+                    error.message.includes("Possessing Team")
+                ) {
+                    toast.error("Your session may have expired. Please refresh and sign in again.");
+                    return;
+                }
+
                 toast.error(`Failed to create drive: ${error.message}`);
             },
         }),
@@ -213,6 +266,31 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
             },
         }),
     );
+
+    useEffect(() => {
+        if (!selectedDriveId || !selectedDriveQuery.isError) {
+            return;
+        }
+
+        toast.error("The selected drive no longer exists.");
+
+        setSelectedDriveId("");
+        setPlays([]);
+        setCurrentPlayIndex(0);
+        previousLoadedDriveIdRef.current = "";
+
+        void queryClient.invalidateQueries({
+            queryKey: trpc.games.getDriveListForGame.queryKey({
+                gameId: game.id,
+            }),
+        });
+    }, [
+        selectedDriveId,
+        selectedDriveQuery.isError,
+        queryClient,
+        trpc.games.getDriveListForGame,
+        game.id,
+    ]);
 
     useEffect(() => {
         const firstDriveId = visibleDriveList[0]?.id;
@@ -267,7 +345,7 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
                 id: play.id ?? undefined,
                 playNumber: play.playNumber ?? index + 1,
                 quarter: play.quarter ?? 1,
-                down: play.down ?? 1,
+                down: normalizeDown(play.down),
                 yardsToGo: play.yardsToGo ?? 10,
                 hash: play.hash ?? "middle",
                 youTubeStart: play.youTubeStart ?? 0,
@@ -312,6 +390,20 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
     const selectedDriveNumber = useMemo(() => {
         return visibleDriveList.find((drive) => drive.id === selectedDriveId)?.driveNumber;
     }, [visibleDriveList, selectedDriveId]);
+
+    const getCreateDriveErrorMessage = () => {
+        const message = createDrive.error?.message;
+
+        if (!message) {
+            return null;
+        }
+
+        if (message.includes("Possessing Team")) {
+            return "Unable to create drive. Your session may have expired. Please refresh and sign in again.";
+        }
+
+        return message;
+    };
 
     const patchCurrentPlay = (patch: Partial<EditablePlay>) => {
         setPlays((current) =>
@@ -398,14 +490,49 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
                 }
             }
 
+            const previousPlayHasPenalty = Boolean(
+                previousPlay?.penalty?.trim() || previousPlay?.penaltyYards !== undefined,
+            );
+
+            const previousPenaltyYards = previousPlay?.penaltyYards ?? 0;
+
+            const previousPlayYardsForDistance = previousPlay
+                ? previousPlayHasPenalty && previousPlay.nullifyPlay
+                    ? 0
+                    : previousPlay.yardsGained
+                : 0;
+
+                    const previousNetYardsForDistance =
+                        previousPlayYardsForDistance + previousPenaltyYards;
+
+                    const gainedFirstDown = previousPlay
+                        ? previousNetYardsForDistance >= previousPlay.yardsToGo
+                        : false;
+
+                    const nextDown = previousPlay
+                        ? gainedFirstDown
+                            ? 1
+                            : previousPlayHasPenalty
+                                ? previousPlay.down
+                                : getNextDown(previousPlay.down)
+                        : 1;
+
+            const nextYardsToGo = previousPlay
+                        ? gainedFirstDown
+                            ? 10
+                            : Math.max(
+                                previousPlay.yardsToGo - previousNetYardsForDistance,
+                    0,
+                )
+                : 10;
 
             const nextPlayStartFieldPosition = previousEndFieldPosition;
 
             const nextPlay: EditablePlay = {
                 ...createEmptyPlay(nextPlayNumber),
                 quarter: previousPlay?.quarter ?? 1,
-                down: previousPlay?.down ?? 1,
-                yardsToGo: previousPlay?.yardsToGo ?? 10,
+                    down: nextDown,
+                    yardsToGo: nextYardsToGo,
                 hash: previousPlay?.hash ?? "middle",
                 youTubeStart: nextPlayStartTime,
                 youTubeEnd: nextPlayStartTime + 10,
@@ -439,6 +566,18 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
     const savePlays = () => {
         if (!selectedDriveId) {
             toast.error("Select a drive first.");
+            return;
+        }
+
+        const firstPlayWithoutDescriptionIndex = plays.findIndex(
+            (play) => !play.description.trim(),
+        );
+
+        if (firstPlayWithoutDescriptionIndex !== -1) {
+            setCurrentPlayIndex(firstPlayWithoutDescriptionIndex);
+            toast.error(
+                `Description is required for play ${firstPlayWithoutDescriptionIndex + 1}.`,
+            );
             return;
         }
 
@@ -542,19 +681,27 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
                         </Select>
                     </div>
 
-                    <Button
-                        type="button"
-                        onClick={() => createDrive.mutate(
-                            {
-                                gameId: game.id,
-                                tenantSlug,
-                                possessingTeamId: selectedTeamId,
-                            }
-                        )}
-                        disabled={createDrive.isPending || !selectedTeamId}
-                    >
-                        {createDrive.isPending ? "Creating..." : "Create New Drive"}
-                    </Button>
+                    <div className="flex flex-col gap-2">
+                        <Button
+                            type="button"
+                            onClick={() => createDrive.mutate(
+                                {
+                                    gameId: game.id,
+                                    tenantSlug,
+                                    possessingTeamId: selectedTeamId,
+                                }
+                            )}
+                            disabled={createDrive.isPending || !selectedTeamId}
+                        >
+                            {createDrive.isPending ? "Creating..." : "Create New Drive"}
+                        </Button>
+
+                        {createDrive.error ? (
+                            <p className="text-sm text-destructive">
+                                {createDrive.error.message}
+                            </p>
+                        ) : null}
+                    </div>
                 </CardContent>
             </Card>
 
@@ -801,14 +948,18 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
                                             <Label>Down</Label>
                                             <RadioGroup
                                                 value={String(currentPlay.down ?? 1)}
-                                                onValueChange={(value) => patchCurrentPlay({ down: Number(value) })}
+                                                onValueChange={(value) =>
+                                                    patchCurrentPlay({
+                                                        down: normalizeDown(value),
+                                                    })
+                                                }
                                                 className="flex gap-4"
                                             >
-                                                {[1, 2, 3, 4].map((q) => (
-                                                    <div key={q} className="flex items-center space-x-2">
-                                                        <RadioGroupItem value={String(q)} id={`down-${q}`}/>
-                                                        <Label htmlFor={`down-${q}`} className="cursor-pointer font-normal">
-                                                            {q}
+                                                {["1", "2", "3", "4", "XP"].map((down) => (
+                                                    <div key={down} className="flex items-center space-x-2">
+                                                        <RadioGroupItem value={down} id={`down-${down}`}/>
+                                                        <Label htmlFor={`down-${down}`} className="cursor-pointer font-normal">
+                                                            {down}
                                                         </Label>
                                                     </div>
                                                 ))}
@@ -853,12 +1004,18 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
                                         <Label>Description</Label>
                                         <Textarea
                                             value={currentPlay.description}
+                                            aria-invalid={!currentPlay.description.trim()}
                                             onChange={(event) =>
                                                 patchCurrentPlay({
                                                     description: event.target.value,
                                                 })
                                             }
                                         />
+                                        {!currentPlay.description.trim() ? (
+                                            <p className="text-sm text-destructive">
+                                                Description is required.
+                                            </p>
+                                        ) : null}
                                     </div>
 
                                     <div className="grid grid-cols-1 gap-4 md:grid-cols-4">

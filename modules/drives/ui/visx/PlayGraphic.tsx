@@ -13,17 +13,17 @@ interface PlayGraphicProps {
     fillOpacity: number;
     skinny?: boolean;
     showBall?: boolean;
+    dashedOutline?: boolean;
 }
 
-export const PlayGraphic = ({ x, y, width, height, direction, hash, currentPlayYards, fill, fillOpacity, skinny, showBall }: PlayGraphicProps) => {
+export const PlayGraphic = ({ x, y, width, height, direction, hash, currentPlayYards, fill, fillOpacity, skinny, showBall, dashedOutline = false }: PlayGraphicProps) => {
 
     const arrowOffset = 5;
     const skinnyOffset = skinny ? 5 : 0;
     let strokeWidth = 1;
 
     let fadeDirection;
-    let directionTrianglePoints = "";
-    //console.log("params", x, y, width, height, direction, currentPlayYards, fill, fillOpacity)
+    let directionTrianglePoints: string[] = [];
 
     let footballGraphicX: number;
     const footballGraphicY = (): number => {
@@ -60,22 +60,26 @@ export const PlayGraphic = ({ x, y, width, height, direction, hash, currentPlayY
 
     if ((direction === "left" && currentPlayYards > 0) || (direction === "right" && currentPlayYards < 0)) {
         //left pointing arrow
-        directionTrianglePoints += `${x + arrowOffset} ${y + skinnyOffset},` //left top
-        directionTrianglePoints += `${x} ${y + (height/2)},` //left middle
-        directionTrianglePoints += `${x + arrowOffset} ${y + height - skinnyOffset},` //left bottom
-        directionTrianglePoints += `${x + width} ${y + height - skinnyOffset},` //right bottom
-        directionTrianglePoints += `${x + width} ${y + skinnyOffset},` //right top
+        directionTrianglePoints = [
+            `${x + arrowOffset} ${y + skinnyOffset}`,
+            `${x} ${y + (height / 2)}`,
+            `${x + arrowOffset} ${y + height - skinnyOffset}`,
+            `${x + width} ${y + height - skinnyOffset}`,
+            `${x + width} ${y + skinnyOffset}`,
+        ];
 
         footballGraphicX = x + width - 5;
         fadeDirection = "fadeGradientRight";
 
     } else if ((direction === "right" && currentPlayYards > 0) || (direction === "left" && currentPlayYards < 0)) {
         //right pointing arrow
-        directionTrianglePoints += `${x + width - arrowOffset} ${y + skinnyOffset},` //right top
-        directionTrianglePoints += `${x + width} ${y + (height/2)},` //right middle
-        directionTrianglePoints += `${x + width - arrowOffset} ${y + height - skinnyOffset},` //right bottom
-        directionTrianglePoints += `${x} ${y + height - skinnyOffset},` //left bottom
-        directionTrianglePoints += `${x} ${y + skinnyOffset},` //left top
+        directionTrianglePoints = [
+            `${x + width - arrowOffset} ${y + skinnyOffset}`,
+            `${x + width} ${y + (height / 2)}`,
+            `${x + width - arrowOffset} ${y + height - skinnyOffset}`,
+            `${x} ${y + height - skinnyOffset}`,
+            `${x} ${y + skinnyOffset}`,
+        ];
 
         footballGraphicX = x - 5;
         fadeDirection = "fadeGradientLeft";
@@ -83,10 +87,12 @@ export const PlayGraphic = ({ x, y, width, height, direction, hash, currentPlayY
     } else {
         //no arrow, no gain
         strokeWidth = 1;
-        directionTrianglePoints += `${x} ${y + skinnyOffset},` //left top
-        directionTrianglePoints += `${x} ${y + height - skinnyOffset},` //left bottom
-        directionTrianglePoints += `${x + width} ${y + height - skinnyOffset},` //right bottom
-        directionTrianglePoints += `${x + width} ${y + skinnyOffset},` //right top
+        directionTrianglePoints = [
+            `${x} ${y + skinnyOffset}`,
+            `${x} ${y + height - skinnyOffset}`,
+            `${x + width} ${y + height - skinnyOffset}`,
+            `${x + width} ${y + skinnyOffset}`,
+        ];
 
         footballGraphicX = x-4.5;
         fadeDirection = "none";
@@ -107,13 +113,16 @@ export const PlayGraphic = ({ x, y, width, height, direction, hash, currentPlayY
 
             {!skinny || fadeDirection === "none" ?
                 <polygon
-                    points={directionTrianglePoints}
-                    fill={fill} fillOpacity={fillOpacity}
-                    stroke={fill} strokeWidth={strokeWidth}
+                    points={directionTrianglePoints.join(" ")}
+                    fill={dashedOutline ? "none" : fill}
+                    fillOpacity={dashedOutline ? 0 : fillOpacity}
+                    stroke={fill}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={dashedOutline ? "4 3" : undefined}
                 />
             :
                 <polygon
-                points={directionTrianglePoints}
+                    points={directionTrianglePoints.join(" ")}
                 fill={`url(#${fadeDirection})`}
                 stroke={"#a8a700"} strokeWidth={strokeWidth}
                 />
