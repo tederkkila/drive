@@ -15,10 +15,11 @@ export const config = {
 
 export default async function proxy(req: NextRequest) {
     const url = req.nextUrl;
-    const hostname = req.headers.get("host") || "";
+    const host = req.headers.get("host") || "";
+    const hostname = host.split(":")[0];
 
-    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "";
-    const adminDomain = process.env.NEXT_PUBLIC_ADMIN_DOMAIN || "";
+    const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.split(":")[0] || "";
+    const adminDomain = process.env.NEXT_PUBLIC_ADMIN_DOMAIN?.split(":")[0] || "";
 
     // console.log("hostname: ", hostname);
     // console.log("rootDomain: ", rootDomain);

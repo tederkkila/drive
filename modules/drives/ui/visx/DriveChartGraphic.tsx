@@ -397,11 +397,18 @@ export const DriveChartGraphic = ({ drive, width, height }: DriveChartGraphicPro
                     let currentPlayYards = 0;
                     let currentPenaltyYards = 0;
                     let showComplexPenalty = false;
+                    const showNullifiedPlayGraphic = Boolean(
+                        play.penaltyYards &&
+                        play.nullifyPlay &&
+                        (play.playType === "run" || play.playType === "pass" || play.playType === "punt")
+                    );
+                    // console.log("showNullifiedPlayGraphic", showNullifiedPlayGraphic)
+                    // console.log("play.penaltyYards", play.penaltyYards)
 
                     if (play.penaltyYards) {
                         //console.log("play.penaltyYards", play.penaltyYards)
                         if (play.nullifyPlay) {
-                            currentPlayYards = 0;
+                            currentPlayYards = play.yardsGained;
                             currentPenaltyYards += play.penaltyYards;
                             endSpotAbsolute = getAbsolutePosition(play.startFieldPosition, drive.direction)
 
@@ -414,11 +421,7 @@ export const DriveChartGraphic = ({ drive, width, height }: DriveChartGraphicPro
 
                     } else {
                         // there is no penalty, so just add the yards gained
-                        if (play.nullifyPlay) {
-                            currentPlayYards += 0;
-                        } else {
-                            currentPlayYards += play.yardsGained;
-                        }
+                        currentPlayYards += play.yardsGained;
                     }
 
                     //drive marker calculations
@@ -604,9 +607,11 @@ export const DriveChartGraphic = ({ drive, width, height }: DriveChartGraphicPro
                                 direction={drive.direction}
                                 hash={play.hash}
                                 currentPlayYards={currentPlayYards}
-                                fill={playColor} fillOpacity={fillOpacity}
+                                fill={playColor}
+                                fillOpacity={fillOpacity}
                                 skinny={false}
                                 showBall
+                                dashedOutline={showNullifiedPlayGraphic}
                             />
 
                             {showComplexPenalty &&
@@ -621,6 +626,7 @@ export const DriveChartGraphic = ({ drive, width, height }: DriveChartGraphicPro
                                     fill={"yellow"} fillOpacity={0.8}
                                     skinny={showComplexPenalty}
                                     showBall={false}
+                                    dashedOutline={false}
                                 />
                             }
 

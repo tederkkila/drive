@@ -91,6 +91,10 @@ const data = {
                     title: "4th Down",
                     id: "4",
                 },
+                {
+                    title: "Extra Point",
+                    id: "XP",
+                },
             ],
         },
         {

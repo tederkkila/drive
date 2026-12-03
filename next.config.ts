@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
         'nz-u18.lvh.me',
         'nz-u16.lvh.me',
         'drive.lvh.me',
+        'lightning-men.lvh.me',
+        'lightning-colts.lvh.me',
     ],
 };
 
