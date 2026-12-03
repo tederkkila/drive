@@ -649,8 +649,9 @@ export const DriveChartGraphic = ({ drive, width, height }: DriveChartGraphicPro
 
                             {/*Down & Distance*/}
                             <text x={xField(109)} y={15} fill="black" textAnchor="end">Play: {index + 1}</text>
-                            <text x={xField(109)} y={30} fill="black" textAnchor="end">{getOrdinal(play.down)} & {play.yardsToGo}</text>
-
+                            <text x={xField(109)} y={30} fill="black" textAnchor="end">
+                                {play.down === "XP" ? "XP" : `${getOrdinal(Number(play.down))} & ${play.yardsToGo}`}
+                            </text>
                             {/* Transparent click handler*/}
                             <rect x={0} y={1} width={width} height={playHeight -2}
                                   fill={clickFill}
