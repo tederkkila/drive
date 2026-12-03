@@ -10,10 +10,12 @@ import { adminProcedure, baseProcedure, createTRPCRouter } from "@/trpc/init";
 
 const MIN_PLAY_DURATION_SECONDS = 4;
 
-const downInputSchema = z.union([
-    z.number().min(1).max(4),
-    z.enum(["1", "2", "3", "4", "XP"]),
-]);
+const downInputSchema = z
+    .union([
+        z.number().min(1).max(4),
+        z.enum(["1", "2", "3", "4", "XP"]),
+    ])
+    .transform((down) => String(down) as "1" | "2" | "3" | "4" | "XP");
 
 const playInputSchema = z.object({
     id: z.string().optional(),
