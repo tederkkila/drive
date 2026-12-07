@@ -458,7 +458,7 @@ export function GameDriveEditor({ game, tenantSlug }: GameDriveEditorProps) {
             const nextPlayNumber = current.length + 1;
 
             const nextPlayStartTime = previousPlay
-                ? previousPlay.youTubeEnd + 10
+                ? previousPlay.youTubeEnd + 5
                 : 0;
 
             let previousEndFieldPosition = driveProperties.startFieldPosition;
